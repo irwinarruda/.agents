@@ -286,7 +286,12 @@ async function shoot(browser, { url, viewport, steps, file, fullPage }) {
     }
   });
   try {
-    await page.goto(url, { waitUntil: "networkidle", timeout: 30000 }).catch(() => page.waitForLoadState("load"));
+    await page.goto(url, { waitUntil: "networkidle", timeout: 30000 }).catch((error) => {
+      if (error?.name !== "TimeoutError") {
+        throw error;
+      }
+      return page.waitForLoadState("load");
+    });
     for (const step of steps ?? []) {
       await runStep(page, step);
     }
@@ -366,7 +371,7 @@ async function capture(options) {
   }
 }
 
-function renderReferences(config) {
+function renderReferences(config, formatPath = (file) => file) {
   if (!config.references?.length) {
     return "The user gave no references for this project. Use the scale table alone.";
   }
@@ -378,7 +383,7 @@ function renderReferences(config) {
   const blocks = referenceGroups(config).map((reference) => {
     const grades = Criteria.map((criterion) => `${criterion} ${scores[reference.name]?.[criterion]?.weighted ?? "?"}`).join(", ");
     const notes = reference.notes ? `\n\nWhat the user likes about it: ${reference.notes}` : "";
-    return `### ${reference.name} (council score: ${grades})${notes}\n\n${reference.images.map((file) => `- ${file}`).join("\n")}`;
+    return `### ${reference.name} (council score: ${grades})${notes}\n\n${reference.images.map((file) => `- ${formatPath(file)}`).join("\n")}`;
   });
   const summaryFile = path.join(ReferencesDir, "summary.md");
   const summary = fs.existsSync(summaryFile) ? `\n\n### What makes them work\n\n${fs.readFileSync(summaryFile, "utf8").trim()}` : "";
@@ -388,42 +393,60 @@ function renderReferences(config) {
 function brief(options) {
   const config = loadConfig();
   const target = resolveTarget(options);
-  const variables = {
-    criteria: Object.entries(Council.criteria)
-      .map(([criterion, description]) => `- **${criterion}**: ${description}`)
-      .join("\n"),
-    scoreKeys: Criteria.map((criterion) => `"${criterion}": <1-10>`).join(", "),
-    criterionList: Criteria.join(", "),
-    verdictPath: path.join(target.dir, "verdicts", "<your judge id>.json"),
-  };
-  let template;
-  if (options.references) {
-    template = "judge-calibrate.md";
-    variables.screens = referenceGroups(config)
-      .map((reference) => {
-        const notes = reference.notes ? `What the user likes about it: ${reference.notes}\n\n` : "";
-        return `### ${reference.name}\n\n${notes}${reference.images.map((file) => `- ${file}`).join("\n")}`;
-      })
-      .join("\n\n");
-  } else {
-    template = "judge-evaluate.md";
-    const manifest = readJson(path.join(target.dir, "manifest.json"));
-    const modules = Map.groupBy(manifest.shots, (shot) => shot.module);
-    variables.round = String(manifest.round);
-    variables.references = renderReferences(config);
-    variables.screens = [...modules]
-      .map(([module, shots]) => `### ${module}\n\n${shots.map((shot) => `- ${shot.file} (${shot.page}, ${shot.viewport})`).join("\n")}`)
-      .join("\n\n");
+  const template = options.references ? "judge-calibrate.md" : "judge-evaluate.md";
+  const templateText = fs.readFileSync(path.join(SkillDir, "templates", template), "utf8");
+  const manifest = options.references ? undefined : readJson(path.join(target.dir, "manifest.json"));
+  const modules = manifest ? Map.groupBy(manifest.shots, (shot) => shot.module) : undefined;
+
+  function renderBrief(attachmentMode) {
+    const formatPath = attachmentMode ? (file) => path.relative(CouncilDir, file) : (file) => file;
+    const accessScope = attachmentMode
+      ? "Do not open, list, or search for any file, do not run commands, and do not browse the web. Your only file action is writing your verdict file."
+      : options.references
+        ? "Open only this brief and the images it lists. Never open, list or search for any other file, including other judges' verdicts. Do not browse the web. Do not edit any file except your verdict file."
+        : "Open only this brief and the images it lists. Never open, list or search for any other file: not the source code, not other judges' verdicts, not earlier rounds. Do not run the app or browse the web. Do not edit any file except your verdict file.";
+    const howToLook = attachmentMode
+      ? 'Inspect every image attached to this conversation — each attachment is named by the relative path listed below. Look at each one before you grade anything. If you cannot view the attached images, write a verdict with `"viewed_images": false` and an empty `modules` array, then stop. Never guess from file names.'
+      : 'Open every image listed below with your image-viewing tool. Look at each one before you grade anything. If you cannot view images, write a verdict with `"viewed_images": false` and an empty `modules` array, then stop. Never guess from file names.';
+    const variables = {
+      accessScope,
+      howToLook,
+      criteria: Object.entries(Council.criteria)
+        .map(([criterion, description]) => `- **${criterion}**: ${description}`)
+        .join("\n"),
+      scoreKeys: Criteria.map((criterion) => `"${criterion}": <1-10>`).join(", "),
+      criterionList: Criteria.join(", "),
+      verdictPath: path.join(target.dir, "verdicts", "<your judge id>.json"),
+    };
+    if (options.references) {
+      variables.screens = referenceGroups(config)
+        .map((reference) => {
+          const notes = reference.notes ? `What the user likes about it: ${reference.notes}\n\n` : "";
+          return `### ${reference.name}\n\n${notes}${reference.images.map((file) => `- ${formatPath(file)}`).join("\n")}`;
+        })
+        .join("\n\n");
+    } else {
+      variables.round = String(manifest.round);
+      variables.references = renderReferences(config, formatPath);
+      variables.screens = [...modules]
+        .map(([module, shots]) => `### ${module}\n\n${shots.map((shot) => `- ${formatPath(shot.file)} (${shot.page}, ${shot.viewport})`).join("\n")}`)
+        .join("\n\n");
+    }
+    return templateText.replace(/\{\{(\w+)\}\}/g, (match, key) => variables[key] ?? match);
   }
-  const text = fs
-    .readFileSync(path.join(SkillDir, "templates", template), "utf8")
-    .replace(/\{\{(\w+)\}\}/g, (match, key) => variables[key] ?? match);
+
   const briefFile = path.join(target.dir, "brief.md");
-  writeFile(briefFile, text);
+  writeFile(briefFile, renderBrief(false));
+  const hasAttachmentJudge = Council.judges.some((judge) => judge.images === "attachments");
+  const attachmentsBrief = hasAttachmentJudge ? path.join(target.dir, "brief-attachments.md") : undefined;
+  if (attachmentsBrief) {
+    writeFile(attachmentsBrief, renderBrief(true));
+  }
   fs.mkdirSync(path.join(target.dir, "verdicts"), { recursive: true });
   snapshotTree(target.dir);
   print({
     brief: briefFile,
+    ...(attachmentsBrief ? { attachmentsBrief } : {}),
     verdictsDir: path.join(target.dir, "verdicts"),
     judges: Council.judges.map((judge) => ({
       id: judge.id,
@@ -458,7 +481,8 @@ function attachments(options) {
   for (let index = 0; index < files.length; index += AttachmentsPerMessage) {
     batches.push(files.slice(index, index + AttachmentsPerMessage));
   }
-  print({ brief: path.join(target.dir, "brief.md"), total: files.length, batches });
+  const attachmentsBrief = path.join(target.dir, "brief-attachments.md");
+  print({ brief: fs.existsSync(attachmentsBrief) ? attachmentsBrief : path.join(target.dir, "brief.md"), total: files.length, batches });
 }
 
 async function upload() {

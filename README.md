@@ -7,12 +7,13 @@ The repository intentionally contains only portable instructions and scripts. Cr
 ## Contents
 
 - `AGENTS.md` — global working and communication rules.
+- `skills/adversarial-check` — judges review findings before anyone acts on them: tries to prove each one wrong against the code and gives it a verdict (`fix`, `later`, `reject`, `unsure`). Fixes nothing.
 - `skills/babysit` — takes a PR to green: fixes CI and conflicts, and fixes only the review findings that survive an adversarial check. Stops at ready to merge; `babysit review` first has a subagent post a code review, and `babysit full` also merges once clean.
 - `skills/code-review` — diff-scoped code review workflow.
 - `skills/codebase-architect` — architecture diagnosis and project-scoped skill generation.
 - `skills/full-send` — takes a task from nothing to merged: builds it, tests it locally, opens a PR, then runs `babysit review full`.
 - `skills/full-stop` — the same run as `full-send`, ending with `babysit review` so the user merges.
-- `skills/irwin-style` — coding styleguides and preferences.
+- `skills/fallback-coding-styleguide` — default TypeScript, JavaScript, and React coding styleguide for repos without project-scoped styleguide skills.
 - `skills/ui-council` — raises a web app's UI and UX in a loop: three models from different providers grade screenshots of every screen against reference apps you admire, and the agent improves the code until the app scores as well as they do. Needs T3 Code to reach the other models, and Playwright for the screenshots.
 
 ## Installation
@@ -23,13 +24,7 @@ The repository scripts use standard Node.js APIs. The PR workflows (`babysit`, `
 
 ## Local-only setup
 
-The public examples are inert. Copy only the files needed by your local workflows.
-
-### Optional private profile
-
-Copy `skills/irwin-style/data/personality.example.md` to `personality.md` only if you want a local private profile. Keep that file limited to context that materially improves the agent's work.
-
-Do not store credentials there. Treat medical, identity, family, employer, and third-party information as sensitive even when it is useful locally.
+Credentials, machine state, and sensitive personal context stay local through `.gitignore`. Do not commit private profile notes, credentials, or machine-specific paths.
 
 ## Publishing checklist
 

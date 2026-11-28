@@ -28,7 +28,7 @@ When unsure which one you are running, end like `full-stop`. An unmerged PR is e
 
 - Make the decisions you can make, and keep a running note of each one: what you chose, what you rejected, and why. The PR, the review brief, and the report all need it.
 - Ask only when you are blocked on something the request, the code, and sensible defaults can't settle, or when the task needs something beyond the PR, such as a production change, a paid resource, or a secret you weren't given.
-- Ask with the host's question tool (`AskUserQuestion` in Claude Code, `request_user_input` in Codex). A question at the end of a message looks like a finished run, and the user finds it hours later; the question tool shows the thread as waiting on them. Make the question stand on its own: what blocks you, and the options with your recommendation first. With no question tool, or no answer, leave everything unmerged and lead your final message with the question.
+- Ask with the host's question tool (e.g., `AskUserQuestion`, `request_user_input`, `ask_question`). A question at the end of a message looks like a finished run, and the user finds it hours later; the question tool shows the thread as waiting on them. Make the question stand on its own: what blocks you, and the options with your recommendation first. With no question tool, or no answer, leave everything unmerged and lead your final message with the question.
 - Never commit to the default branch. Commit in the repo's style and stage files by name.
 
 ## 1. Branch

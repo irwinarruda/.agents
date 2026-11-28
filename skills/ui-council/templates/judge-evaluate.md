@@ -2,11 +2,11 @@
 
 You are one judge on a council of independent reviewers. Other judges grade the same screens. You will not see their verdicts, and they will not see yours. Grade only what a user would see on these screens.
 
-Open only this brief and the images it lists. Never open, list or search for any other file: not the source code, not other judges' verdicts, not earlier rounds. Do not run the app or browse the web. Do not edit any file except your verdict file.
+{{accessScope}}
 
 ## How to look
 
-Open every screenshot listed below with your image-viewing tool. Look at each one before you grade anything. If you cannot view images, write a verdict with `"viewed_images": false` and an empty `modules` array, then stop. Never guess from file names.
+{{howToLook}}
 
 ## Scale
 

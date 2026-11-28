@@ -1,6 +1,6 @@
 # React Guide
 
-React and JSX style: component organization, event handlers, error wrappers, conditional rendering, component locality, and state management (Zustand/MobX). Load this when no project-scope skill owns React/JSX style (e.g., no local `code-guide`, `ui-screen-jsx-guidelines`, `form-architecture`, or `client-jsx-styleguide`). Plain TS/JS structure lives in `code-guide.md`.
+React and JSX style: component organization, event handlers, error wrappers, conditional rendering, component locality, and state management (Zustand/MobX). Load this when no project-scoped skill owns React/JSX style. Plain TS/JS structure and imports live in `code-guide.md`.
 
 ## Component internals order
 
@@ -67,8 +67,6 @@ For conditional JSX with no meaningful else branch, prefer boolean-safe `&&` ren
 
 Make sure the condition is actually boolean so React does not render unintended values like `0` or a string. When you need to render one of two things, use a ternary or extract a small function instead of nesting ternaries.
 
-Do not add empty lines inside JSX expression trees or prop groups.
-
 ## Selectors
 
 Prefer narrow selectors that return the specific value, not whole-store subscriptions:
@@ -97,9 +95,9 @@ When splitting, keep names explicit. Do not create a new abstraction just to sho
 **Read state by destructuring `get()`.** Never access state inline as `get().someVariable`. Destructure at the start of an action so reads are explicit and repeated `get()` calls are not hidden inside expressions.
 
 ```ts
-async getAtivoPorCodigo(codigo: number) {
-  const { ativos } = get();
-  return ativos.find((ativo) => ativo.codigo === codigo);
+async getAssetByCode(code: number) {
+  const { assets } = get();
+  return assets.find((asset) => asset.code === code);
 }
 ```
 
@@ -131,7 +129,7 @@ export const sharedSlice: AppState<SharedSlice> = (set, get) => ({
 
 **Computed / derived state.** Keep derived state in the store using the project's computed-state helper when present (e.g., `zustand-computed-state`). Put at most one computed block per service. Do not mix actions between state and computed, and do not create multiple computed sections in the same service.
 
-**Dependency inversion.** Reach collaborators through the DI container rather than importing services directly inside actions:
+**Dependency inversion.** When the project uses a DI container, reach collaborators through it rather than importing services directly inside actions:
 
 ```ts
 const themeService = container.get('themeService');
@@ -142,15 +140,3 @@ const themeService = container.get('themeService');
 ### MobX
 
 Avoid destructuring store values when MobX tracking matters. Read through the store, or assign a local variable for nested paths. When nesting reaches about three levels, create a local variable once instead of keeping long chains in logic.
-
-## Importing components
-
-Use the project alias for anything that leaves the current directory:
-
-```tsx
-import { Button } from '@/shared/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
-import { useApp } from '@/shared/stores';
-import { useError } from '@/shared/providers/error';
-import SubComponent from './SubComponent';
-```

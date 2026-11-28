@@ -63,36 +63,44 @@ function readArgs() {
     translationLanguageCode: null,
   };
 
+  function valueAt(index) {
+    const value = args[index + 1];
+    if (!value || value.startsWith("--")) {
+      fail(`${args[index]} requires a value.`, true);
+    }
+    return value;
+  }
+
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
 
     if (arg === "--review-mode") {
-      options.reviewMode = args[index + 1] || null;
+      options.reviewMode = valueAt(index);
       index += 1;
       continue;
     }
     if (arg === "--current-branch") {
-      options.currentBranch = args[index + 1] || null;
+      options.currentBranch = valueAt(index);
       index += 1;
       continue;
     }
     if (arg === "--target-branch") {
-      options.targetBranch = args[index + 1] || null;
+      options.targetBranch = valueAt(index);
       index += 1;
       continue;
     }
     if (arg === "--pr-url") {
-      options.prUrl = args[index + 1] || null;
+      options.prUrl = valueAt(index);
       index += 1;
       continue;
     }
     if (arg === "--review-dir") {
-      options.reviewDir = args[index + 1] || null;
+      options.reviewDir = valueAt(index);
       index += 1;
       continue;
     }
     if (arg === "--translation-language-code") {
-      options.translationLanguageCode = args[index + 1] || null;
+      options.translationLanguageCode = valueAt(index).toLowerCase();
       index += 1;
       continue;
     }

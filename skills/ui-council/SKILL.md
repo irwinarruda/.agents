@@ -25,21 +25,15 @@ The bar is not simply the number the user said. The council's scale is its own: 
 
 ## The council
 
-Defined in `${CLAUDE_SKILL_DIR}/council.json`; `brief` prints each judge's exact `delegate_task` target.
-
-| Judge | T3 provider | Weight |
-|---|---|---|
-| `opus`: Claude Opus 5.5, effort xhigh | Personal Claude | 3 |
-| `luna`: ChatGPT Luna 6, reasoning xhigh | Codex | 1 |
-| `gemini`: Gemini 3.8 Flash High | Antigravity | 2 |
+`${CLAUDE_SKILL_DIR}/council.json` is the single source of truth for judge ids, models, targets, image modes, and weights; `brief` prints each judge's exact `delegate_task` target and weight.
 
 A module's score is the weighted mean of the judges that returned a valid verdict this round. The round passes when the overall score is at or above the bar and no module is more than 0.2 below it. That 0.2 is noise: fresh judges do not repeat themselves, and a module's score moves about that much between rounds when nothing meaningful changed. A judge that fails for any reason (no verdict, broken JSON, could not view the images) is left out of that round's average and the loop goes on; the report names it.
 
-Judges are not equally strict: in the first real run `opus` averaged 8.2 on the same screens `gemini` gave 8.8. So `score` compares like with like. It scores the references, and re-reads earlier rounds, with exactly the judges counted this round, and a round one judge missed neither fakes a gain nor lowers the bar.
+Judges are not equally strict: in the first real run the strictest judge averaged 8.2 on the same screens another gave 8.8. So `score` compares like with like. It scores the references, and re-reads earlier rounds, with exactly the judges counted this round, and a round one judge missed neither fakes a gain nor lowers the bar.
 
 ## Rules
 
-- **Orchestrator:** this loop is long and every judgement call in it is yours, so it needs a top-tier model: Claude Opus 5.5 or stronger. On a smaller model, stop and say so.
+- **Orchestrator:** this loop is long and every judgement call in it is yours, so it needs a top-tier flagship model. On a smaller model, stop and say so.
 - **Only you touch the code.** Judges give opinions and nothing else: they read the brief and images and write their verdict file. `brief` snapshots the working tree and `score` puts back any project file that changed since then, keeping the changed copies in the round's `judge-edits/`. So never edit project files yourself between `brief` and `score`; do it before `brief` or after `score`.
 - **Independent judges:** each judge sees only its brief: the screenshots, the references, the rubric. Never tell a judge the threshold, earlier scores, what you changed, or what you think of it. Start a fresh `delegate_task` for every judge in every round. Never reuse a thread, and always use the default `shared` isolation, because the round files are git-ignored and a worktree would not have them.
 - **No gaming:** never edit a verdict, drop a module or page, or shrink the page list to pass. Adding pages is fine. Fix mock data only to make it realistic, never to hide a layout problem: long names and empty lists exist in production too.
@@ -58,7 +52,7 @@ Judges are not equally strict: in the first real run `opus` averaged 8.2 on the 
    Write step selectors by role and accessible name (`role=button[name="Transfer"]`), not by visible text that only some viewports show. Copy edits in later rounds will otherwise break the capture.
    - `references`: one entry per app the user named, with their own words about it in `notes`. A link becomes `url`. Copy screenshots they attached into `.ui-council/references/<name>/`.
    - `goal.threshold`: the number the user asked for ("a 9 on UI and UX" → `9`). The bar the loop really uses is settled after calibration, in section 2. `goal.maxRounds`: what they said, else 8.
-4. Show the user the modules, their pages, the references and the goal in a short list, and get a yes before going on. Ask with the host's question tool (`AskUserQuestion` in Claude Code) so the thread shows it is waiting; a question at the end of a message looks like a finished run. The config is reused on every later run, so a wrong page map wastes every round after it. On later runs, update only `goal` and new references, then go straight on.
+4. Show the user the modules, their pages, the references and the goal in a short list, and get a yes before going on. Ask with the host's question tool (e.g., `AskUserQuestion`, `request_user_input`, `ask_question`) so the thread shows it is waiting; a question at the end of a message looks like a finished run. The config is reused on every later run, so a wrong page map wastes every round after it. On later runs, update only `goal` and new references, then go straight on.
 
 ## 2. Calibrate the references
 
@@ -77,9 +71,9 @@ Repeat until the round passes or a stop condition fires.
    - `shotsWithErrors`: decide whether each is a real app bug (fix it now) or a capture problem (fix the config).
    - `identicalShots`: different pages that produced byte-identical images. That almost always means a redirect or a step that did nothing, so the judges would grade the wrong screen. Fix the page or the mocks.
 
-   In round 1, fix what one look can find before the council sees anything. Hand the key-page shots to one native subagent (`Agent`, `model: "sonnet"`, `run_in_background: false`) and ask it to list plain breakage only, in at most 30 lines: overflow, cut-off or overlapping text, text too faint to read, a control hidden at one viewport, a blank or errored screen. No design opinions. Fix what it finds, commit, and capture again. In the first real run about a third of round 1's `high` issues were breakage of this kind, and three flagship judges are an expensive way to find it.
+   In round 1, fix what one look can find before the council sees anything. Hand the key-page shots to one fast native subagent (e.g., `Agent` with `model: "sonnet"`, `run_in_background: false` in Claude Code) and ask it to list plain breakage only, in at most 30 lines: overflow, cut-off or overlapping text, text too faint to read, a control hidden at one viewport, a blank or errored screen. No design opinions. Fix what it finds, commit, and capture again. In the first real run about a third of round 1's `high` issues were breakage of this kind, and three flagship judges are an expensive way to find it.
 
-   From round 2 on, check that last round's changes landed before the council spends a round on them. Hand it to one native subagent (`Agent`, `model: "sonnet"`, `run_in_background: false`): give it the previous round's `changes.md` and this round's screenshots folder, and ask it to open only the shots of pages those changes touch and reply, per change, `landed`, `missing` or `broken` (overlap, cut-off text, a control hidden at one viewport), in at most 20 lines. The images stay in its context, not yours. Fix what is `missing` or `broken`, amend the previous round's commit, and capture again. An implementation slip caught here costs minutes; caught by the council, it costs a round.
+   From round 2 on, check that last round's changes landed before the council spends a round on them. Hand it to one fast native subagent (same tier as above): give it the previous round's `changes.md` and this round's screenshots folder, and ask it to open only the shots of pages those changes touch and reply, per change, `landed`, `missing` or `broken` (overlap, cut-off text, a control hidden at one viewport), in at most 20 lines. The images stay in its context, not yours. Fix what is `missing` or `broken`, amend the previous round's commit, and capture again. An implementation slip caught here costs minutes; caught by the council, it costs a round.
 
    Then look at screenshots yourself, sparingly, since every image you open stays in your context for the whole loop. In the first round, open one per module. In later rounds, open only shots of pages whose config, steps or mock data you changed. If the capture is broken, delete that round's folder, fix the cause, and capture again. Never send a broken capture to the council.
 2. **Brief.** Run `council.mjs brief`. It writes `brief.md` into the round folder and prints the judge targets.
@@ -100,8 +94,8 @@ Repeat until the round passes or a stop condition fires.
    Run the checks, commit, and report. Stop early, too, when most of the remaining `high` and `medium` issues need a decision only the user can make (product scope, a missing integration, the design system) rather than code: list them and ask, through the question tool, instead of polishing around them.
 6. **Improve.** Read `report.md` in full. Plan this round's changes:
    - Start with the failing modules, lowest first. Within each, fix `high` issues before `medium` and `low`.
-   - Trust agreement. An issue several judges raise comes first. While `high` issues remain, one from `opus` alone counts too.
-   - Once a round has no `high` issue left, act only on issues that two or more judges raise about the same screen. One judge's issue, `opus` included, is a candidate: take it only when you open that screenshot and see the defect yourself. In the first real run, most single-judge changes made at this stage were called a problem by the next round's judges, the same model among them.
+   - Trust agreement. An issue several judges raise comes first. While `high` issues remain, one from the highest-weight judge alone counts too.
+   - Once a round has no `high` issue left, act only on issues that two or more judges raise about the same screen. One judge's issue, even from the highest-weight judge, is a candidate: take it only when you open that screenshot and see the defect yourself. In the first real run, most single-judge changes made at this stage were called a problem by the next round's judges, the same model among them.
    - Before acting on an issue, check whether an earlier round's `changes.md` made the opposite change for an earlier issue (a toolbar made one row, now called cut off). If so, judges are trading taste, not finding a defect: decide once, write the reason down, and do not flip it back and forth.
    - A wide `spread` on a score means the judges disagree. Look at those screenshots yourself and decide.
    - Keep every listed strength intact.
@@ -122,12 +116,13 @@ and follow it exactly. Write your verdict to <verdictsDir>/<id>.json.
 Do not edit any other file.
 ```
 
-**`attachments` judges** (Gemini under Antigravity) cannot open image files from disk, but they see images attached to a message, at most 8 per message. Feeding them costs one tool call per image plus a send and a wait per batch, so never do it yourself: right after dispatching the `files` judges, hand it to one native subagent (`Agent`, `model: "sonnet"`, `run_in_background: false`; the `files` judges keep grading while it works). Its brief, which tells it to start the judge itself:
+**`attachments` judges** (e.g., Gemini under Antigravity) cannot open image files from disk, but they see images attached to a message, at most 8 per message. Feeding them costs one tool call per image plus a send and a wait per batch, so never do it yourself: right after dispatching the `files` judges, hand it to one fast native subagent (e.g., `Agent` with `model: "sonnet"`, `run_in_background: false` in Claude Code; the `files` judges keep grading while it works). Its brief, which tells it to start the judge itself:
 
 ```text
 Feed UI council judge `<id>` its images. Work from <project root>.
 1. Run `node <skill dir>/scripts/council.mjs attachments<--references for calibration>`.
-   It lists every image in batches of 8, each with name, file, mimeType, sizeBytes.
+   It lists every image in batches of 8, each with name, file, mimeType, sizeBytes,
+   and prints the attachment-ready `brief` path.
 2. For each image call t3_attachment_prepare_upload ({type: "image", name, mimeType,
    sizeBytes}). Pipe [{"file", "relativeUrl"}, ...] for all of them into
    `node <skill dir>/scripts/council.mjs upload`. It must report no failures.
@@ -139,12 +134,10 @@ Feed UI council judge `<id>` its images. Work from <project root>.
    using the attachmentIds and the same names. After each send, t3_thread_wait on the
    run it returned before the next one. Every batch but the last carries:
    "Images, part <k> of <n>. Reply with only the word: received".
-   The last carries this message: the line below, then the full text of the
-   brief file (the "brief" path the attachments command printed):
-   You are judge `<id>` on a UI/UX review council. The brief follows. The images
-   it lists are attached to this conversation, each named by its path relative to
-   .ui-council/. Look at them there. Do not open, search or run anything: no files,
-   no commands. Your only action is writing your verdict to <verdictsDir>/<id>.json.
+   The last carries the line below, followed by the full text of the `brief` file
+   printed in step 1:
+   You are judge `<id>` on a UI/UX review council. Follow the brief below and write
+   your verdict to <verdictsDir>/<id>.json.
 5. t3_thread_wait on the last run, then reply with one line: whether
    <verdictsDir>/<id>.json exists, or which step failed and why.
 Do not look at the images, and do not edit any file.

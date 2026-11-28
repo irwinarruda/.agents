@@ -2,11 +2,11 @@
 
 You are one judge on a council of independent reviewers. The user picked the apps below as examples of UI and UX they admire. The council grades them first, so later rounds can compare the user's own app against them on the same scale. Other judges grade the same apps; you will not see their verdicts.
 
-Open only this brief and the images it lists. Never open, list or search for any other file, including other judges' verdicts. Do not browse the web. Do not edit any file except your verdict file.
+{{accessScope}}
 
 ## How to look
 
-Open every image listed below with your image-viewing tool. Look at each one before you grade anything. If you cannot view images, write a verdict with `"viewed_images": false` and an empty `modules` array, then stop. Never guess from file names.
+{{howToLook}}
 
 ## Scale
 

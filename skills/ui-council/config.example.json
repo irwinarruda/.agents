@@ -15,7 +15,7 @@
       "name": "edit-profile-dialog",
       "path": "/settings",
       "steps": [
-        { "action": "click", "selector": "text=Edit profile" },
+        { "action": "click", "selector": "role=button[name=\"Edit profile\"]" },
         { "action": "waitFor", "selector": "[role=dialog]" }
       ]
     }

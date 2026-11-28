@@ -1,6 +1,6 @@
 # Code Guide
 
-Plain TypeScript/JavaScript code structure: formatting, whitespace, types, functions, naming, imports, comments. Load this when no project-scope skill owns general coding style (e.g., no local `code-guide` or `client-coding-styleguide`). React/JSX/state lives in `react-guide.md`.
+Plain TypeScript/JavaScript code structure: formatting, whitespace, types, functions, naming, imports, comments, and enums. Load this when no project-scoped skill owns general coding style. React/JSX/state lives in `react-guide.md`.
 
 ## Philosophy and precedence
 
@@ -12,11 +12,11 @@ When sources disagree, the higher one wins:
 2. Formatter and linter output for mechanical decisions.
 3. This guide, as the default.
 
-Style is a tie-breaker, not a refactor mandate. Match the file you are in. Make focused edits on touched code. Do not restyle untouched lines just to tidy a diff, and do not run broad unrelated refactors while doing a local change. If a file consistently uses a different convention, follow the file unless Irwin explicitly asks to migrate it.
+Style is a tie-breaker, not a refactor mandate. Match the file you are in. Make focused edits on touched code. Do not restyle untouched lines just to tidy a diff, and do not run broad unrelated refactors while doing a local change. If a file consistently uses a different convention, follow the file unless the user explicitly asks to migrate it.
 
 ## Formatting
 
-Let the project's formatter and linter own mechanical output — Biome, Prettier, or ESLint autofix. Do not hand-tune indentation, quotes, semicolons, trailing commas, or line width. Irwin's repos pin different values (single quotes and 120 width in some, double quotes and 80 in others), so never assume. The project config is the truth, and this guide deliberately does not pin them.
+Let the project's formatter and linter own mechanical output — Biome, Prettier, or ESLint autofix. Do not hand-tune indentation, quotes, semicolons, trailing commas, or line width. Repos pin different values (single quotes and 120 width in some, double quotes and 80 in others), so never assume. The project config is the truth, and this guide deliberately does not pin them.
 
 Trust the formatter rather than fighting it. If `organizeImports` runs, accept its grouping: external packages first, then alias imports, then relative imports, with a blank line between groups.
 
@@ -98,8 +98,8 @@ Prefer `undefined` in application types, DTOs, entities, and component props. Do
 
 `null` is for boundaries that require it:
 
-- SQL — the `postgres` driver needs JavaScript `null` to bind SQL `NULL`. Keep `undefined` through the application layer, then convert to `null` at the query boundary with `?? null`, directly in the parameter object or values list. Do not let SQL `null` leak back into DTOs, entities, services, or props.
-- Some legacy or external APIs that mandate `null`.
+- SQL — database drivers often need JavaScript `null` to bind SQL `NULL`. Keep `undefined` through the application layer, then convert to `null` at the query boundary with `?? null`, directly in the parameter object or values list. Do not let SQL `null` leak back into DTOs, entities, services, or props.
+- External or legacy APIs that mandate `null`.
 
 Convert as close to the boundary as possible.
 
@@ -125,13 +125,13 @@ Avoid unused objects, dead variables, decorative helpers, and spread/destructuri
 
 ## Whole-body `try`
 
-When a function needs `try`/`catch` or `try`/`finally`, open the `try` at the top of the function so the entire body lives inside it — guards, reads, state updates, and cleanup together. A narrower `try` is acceptable only when the function genuinely has two independent phases and only one needs protection.
+When a function needs `try`/`catch` or `try`/`finally`, open the `try` at the top of the function so the entire body lives inside it — guards, reads, state updates, and cleanup together (assuming cleanup in `finally` is safe if an early guard throws). A narrower `try` is acceptable when the function genuinely has two independent phases and only one needs protection.
 
 ```ts
 async function submitForm(input: FormInput) {
   try {
     if (!input.email) {
-      throw new DeveloperError('submitForm called without email');
+      throw new Error('submitForm called without email');
     }
     setSubmitting(true);
     await formService.submit(input);
@@ -145,7 +145,7 @@ async function submitForm(input: FormInput) {
 
 ### Language
 
-Identifiers — variables, functions, types, components — are plain English words. Do not mix languages inside one identifier. Some domain models permit Portuguese domain nouns as a generic convention, but a project that standardizes on English wins locally.
+Identifiers — variables, functions, types, components — are plain English words. Do not mix languages inside one identifier. Some domain models permit non-English domain nouns as a repo convention, but a project that standardizes on English wins locally.
 
 ### Booleans
 
@@ -171,7 +171,7 @@ Use a small, consistent verb set:
 Prefer PascalCase for domain constants, not SCREAMING_SNAKE_CASE:
 
 ```ts
-const TempoLimite = 5000;
+const RequestTimeout = 5000;
 ```
 
 ### Standard element names
@@ -195,13 +195,15 @@ Type-only imports use `import type { … }`.
 
 ## Comments
 
-Code should speak for itself: default to writing no comments at all. If a block seems to need one, rename, extract, or simplify instead. Some Irwin repos (e.g. the-chatbot-v2) forbid comments in application source entirely — defer to that local rule when present.
+Code should speak for itself: default to writing no comments at all. If a block seems to need one, rename, extract, or simplify instead. Some repos forbid comments in application source entirely — defer to that local rule when present.
 
 ## Enums over string literal unions
 
-Model closed sets of string values as const-object enums with the `ValueOf` helper instead of string literal union types:
+Model closed sets of string values as const-object enums instead of string literal union types, using the repo's `ValueOf<T>` helper (or `(typeof Enum)[keyof typeof Enum]` when the repo has no `ValueOf`):
 
 ```ts
+type ValueOf<T> = T[keyof T];
+
 export const ToolResultStatus = {
   Succeeded: 'succeeded',
   Failed: 'failed',

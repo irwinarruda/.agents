@@ -61,8 +61,8 @@ Run the code-review skill on <PR URL> and post the result as a PR comment: pass
 
 Repository: <absolute path>, with PR head <sha> checked out. Work from there.
 
-Launch every reviewer subagent the skill describes. Don't fold one into your
-own thread to save a subagent.
+Launch every reviewer subagent the skill describes when subagent tooling is
+available; otherwise run its passes sequentially as the skill specifies.
 
 Besides `.reviews/`, the only thing you write is that comment. Reply with whether
 it was posted, the assessment, and the number of issues.
@@ -92,7 +92,7 @@ Look hardest at:
 
 When it returns, confirm the comment is on the PR with `gh pr view <number> --json comments`. If it isn't, run this step once more. If it still isn't there, stop and report it: the PR would move on unreviewed.
 
-That comment starts with `### Assessment`, which is how [step 3](#3-collect-findings) tells it apart from a person's review.
+That comment carries the `<!-- code-review-skill -->` marker (or starts with `### Assessment` in older runs), which is how [step 3](#3-collect-findings) tells it apart from a person's review even when translated.
 
 ## Loop
 
@@ -127,22 +127,20 @@ query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo)
 
 A finding is any claim that something should change, from a person or a bot, in the PR description, an unresolved thread, a review body, or a PR comment. Split a report that lists several issues into one finding each. A description's summary of what the PR does isn't a finding; a known issue, a TODO, or a pasted review in it is. Skip resolved threads, praise, and anything you already judged in an earlier round.
 
-Note who wrote each finding, because a person's objection weighs differently from a bot's later on. A comment that starts with `### Assessment` is the code-review skill's output: `gh` posted it under the user's login, but an agent wrote it, so it counts as a bot's whether this run posted it or an earlier one did. So does a PR description you wrote in this thread. Every other comment keeps its real author: a bot when `__typename` is `Bot`, a person otherwise, and that includes a comment the user wrote themselves.
+Note who wrote each finding, because a person's objection weighs differently from a bot's later on. A comment containing `<!-- code-review-skill -->` or starting with `### Assessment` is the code-review skill's output: `gh` posted it under the user's login, but an agent wrote it, so it counts as a bot's whether this run posted it or an earlier one did. So does a PR description you wrote in this thread. Every other comment keeps its real author: a bot when `__typename` is `Bot`, a person otherwise, and that includes a comment the user wrote themselves.
 
 ### 4. Check each finding adversarially
 
-Reviewers are often wrong, and whoever does the fixing is inclined to agree. So hand every finding to one fresh read-only subagent whose job is to prove it wrong. Give it the raw findings, the PR number, and the verdicts below, not your opinion. Without subagents, do this pass yourself, and argue against each finding before deciding.
+Reviewers are often wrong, and whoever does the fixing is inclined to agree. Hand every finding to one fresh read-only subagent running the `adversarial-check` skill (pass the raw findings and the PR head commit, never your opinion). Without subagents, follow `adversarial-check` yourself and argue against each finding before deciding.
 
-It reads the code at the PR's head, traces callers and tests, and tries to reproduce the problem. Then it gives each finding a verdict with one line of evidence:
+The verdicts (`adversarial-check` defines the exact criteria) are:
 
-- `fix`: it is true of the current code, and it belongs in this PR. Either it has a concrete failure (this input or state gives this wrong result) that people will hit when they use what the PR changes, or it can leak or lose data however rarely, or it breaks a rule the repo actually states.
-- `later`: it is true, but fixing it here would grow the PR past its goal. A rare case that normal use doesn't reach, a problem that was there before this PR, a small cost, or a nice-to-have such as one more test, guard, or compatibility path.
-- `reject`: it is wrong, already fixed, speculative, or contradicts how the repo works.
-- `unsure`: the code can't settle it, or it is a reviewer's preference no repo rule backs.
+- `fix` — true of the current code and belongs in this PR.
+- `later` — true, but fixing it here would grow the PR past its goal (listed as a follow-up, not a polite `reject`).
+- `reject` — wrong, already fixed, speculative, or contradicts how the repo works.
+- `unsure` — the code can't settle it, or it is a preference no repo rule backs.
 
-A review loop grows a PR one cheap-looking fix at a time, and each fix is new code that nobody asked for. So `later` is a real verdict, not a polite `reject`: the finding is listed as a follow-up, with its link, and the PR stays the size its goal needs.
-
-The reviewer's seniority and the finding's stated severity count for nothing; only the code does. Check any `reject` or `later` that overturns a human reviewer yourself before accepting it.
+Check any `reject` or `later` that overturns a human reviewer yourself before accepting it.
 
 ### 5. Settle what is left
 
@@ -165,7 +163,7 @@ On a Dependabot PR, stage the files by name and run `git commit --amend --no-edi
 
 ### 7. Wait and repeat
 
-Skip the wait if nothing was pushed and no checks are pending. Otherwise wait with the host's PR-watching tool if it has one, or with `gh pr checks <number> --watch`, then go back to step 1 with fresh data: bots often post new reviews after a push.
+Skip the wait if nothing was pushed and no checks are pending. Otherwise wait with the host's PR-watching tool if it has one, or with `gh pr checks <number> --watch`, then go back to step 1 with fresh data: bots often post new reviews after a push. Right after a push, GitHub can take a few seconds to register check runs for the new commit; if `--watch` exits immediately, verify with `gh pr view <number> --json statusCheckRollup,headRefOid` that the checks belong to the newly pushed commit before treating them as green.
 
 Finish when no checks fail or are pending and no finding is left unjudged. If the same failure survives three fix attempts, stop and report it.
 
@@ -184,7 +182,7 @@ When they hold, merge with `gh pr merge <number>` and the method the repo allows
 
 When one fails, don't merge. What you do next depends on what is in the way:
 
-- **Only "Your call" findings are in the way:** ask the user with the host's question tool (`AskUserQuestion` in Claude Code, `request_user_input` in Codex). A question at the end of a message looks like a finished run, and the user finds it hours later; the question tool shows the thread as waiting on them. If the host's PR watch keeps the thread marked as busy, release it before you ask. Make the question stand on its own: the PR link, each finding that blocks the merge in one line, and the options "Merge as is", "Fix them first", and "Leave it open", with the one you would pick if the call were yours first. Then act on the answer:
+- **Only "Your call" findings are in the way:** ask the user with the host's question tool (e.g., `AskUserQuestion`, `request_user_input`, `ask_question`). A question at the end of a message looks like a finished run, and the user finds it hours later; the question tool shows the thread as waiting on them. If the host's PR watch keeps the thread marked as busy, release it before you ask. Make the question stand on its own: the PR link, each finding that blocks the merge in one line, and the options "Merge as is", "Fix them first", and "Leave it open", with the one you would pick if the call were yours first. Then act on the answer:
   - "Merge as is" settles those findings. Go through the conditions again with fresh data, since time has passed, and merge.
   - "Fix them first" turns them into `fix` verdicts. Return to step 6, and merge when the conditions hold, without asking again about the same findings.
   - "Leave it open" ends the run as it would without `full`.

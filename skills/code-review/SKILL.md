@@ -15,11 +15,11 @@ The main thread is the orchestrator. It runs setup, maps the project's rules, la
 
 ## Selection Boundary
 
-Use this workflow only for a standard diff-scoped code review. If the user explicitly names or invokes another review workflow (for example `thermo-nuclear-code-quality-review`), that workflow owns the review alone: do not run this one, and do not blend agents, reports, or findings across workflows. If this skill was loaded alongside another review skill by mistake, stop before setup and defer to the requested one.
+Use this workflow only for a standard diff-scoped code review. If the user explicitly names or invokes another review workflow (for example `security-audit`), that workflow owns the review alone: do not run this one, and do not blend agents, reports, or findings across workflows. If this skill was loaded alongside another review skill by mistake, stop before setup and defer to the requested one.
 
 ## Language Directive
 
-The whole review process is in English: agent analysis, reviewer files, synthesis, and `index.md`. Only the final output copy may be translated, and only when the request explicitly asks for that language.
+The whole review process is in English: agent analysis, reviewer files, synthesis, and `index.md`. Create `index-<language-code>.md` only when the request explicitly asks for translated output (see [Optional Translation Output](#optional-translation-output)).
 
 ## Mode Contract
 
@@ -29,8 +29,6 @@ The whole review process is in English: agent analysis, reviewer files, synthesi
 - Dirty worktree default: outside PR review, if uncommitted changes exist and branch mode was not forced with `--branch` or `--committed`, review local changes, even when a target branch was named. State this in progress and final output.
 - Clean worktree default: with no uncommitted changes and no target branch named, review the current branch against the remote's default branch.
 - Forced branch review: `<target-branch> --branch` (or `--committed`) ignores local changes and must state that they were not reviewed.
-- `index.md` is always English. Create `index-<language-code>.md` only when the request explicitly asks for translated output.
-- Post a PR comment only when explicitly requested, using the selected index file byte for byte.
 
 ## Safety Rules
 
@@ -48,7 +46,7 @@ The whole review process is in English: agent analysis, reviewer files, synthesi
 
 When the caller already ran setup and supplied `setup_result`, the commits, and the changed files (review automation does this), do not run the helper or fetch. Use the supplied values and start at Reading The Changes.
 
-Otherwise, create a todo list and run the setup helper from the repository working directory. The helper takes flags only, so translate the request into them:
+Otherwise, run the setup helper from the repository working directory. The helper takes flags only, so translate the request into them:
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/scripts/setup-review.mjs" --fetch \
@@ -221,9 +219,10 @@ A rare trigger lowers the severity one step: data loss that needs an unusual con
 
 There is no Low: a finding nobody would notice is a Recommendation, and one that normal use doesn't reach is a rare case.
 
-Write `index.md` with this section structure. The verdict comes first so the reader knows at once whether the change can merge. Keep the three `###` headings even when a section is empty, because review automation counts them.
+Write `index.md` with this section structure. Keep the invisible `<!-- code-review-skill -->` marker at the top (so downstream skills such as `babysit` identify automated reviews even when translated) and keep the three `###` headings even when a section is empty, because review automation counts them.
 
 ```markdown
+<!-- code-review-skill -->
 ### Assessment
 
 **Ready to merge: <Yes|With fixes|No>**
@@ -273,7 +272,7 @@ Assessment rubric:
 Run this step after `index.md` is written and before the final response, only when `translation_language_code` is set. Translate in the main thread: read `<review_dir>/index.md` and write `<review_dir>/index-<translation_language_code>.md`.
 
 - Keep `index.md` in English. Do not translate the reviewer files.
-- Preserve the Markdown and HTML structure, the three `###` headings, the bold rare cases label as a label and not a heading, issue numbering, file paths, code identifiers, skill names, commands, branch names, and the meaning of severities, origins, and the assessment. Translate only human-readable prose, including the field labels and the `<summary>` text, and keep the translation under 50,000 characters.
+- Preserve the `<!-- code-review-skill -->` marker, the Markdown and HTML structure, the three `###` headings, the bold rare cases label as a label and not a heading, issue numbering, file paths, code identifiers, skill names, commands, branch names, and the meaning of severities, origins, and the assessment. Translate only human-readable prose, including the field labels and the `<summary>` text, and keep the translation under 50,000 characters.
 - Translate the two assessment labels with fixed wording, because review automation looks for them. For Portuguese, write exactly `**Pronto para merge: <Sim|Com correções|Não>**` and `**Justificativa:**`.
 
 ## Optional PR Comment

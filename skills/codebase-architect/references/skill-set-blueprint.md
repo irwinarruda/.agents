@@ -1,6 +1,6 @@
 # Skill Set Blueprint
 
-The output contract for Phase 5. Write skills into the repo's existing skill directory when one exists (`.claude/skills/`, `.agents/skills/`); default to `.claude/skills/`. Lowercase kebab-case, directory name equal to frontmatter `name`.
+The output contract for Phase 5. Write skills into the repo's existing skill directory when one exists (`.agents/skills/`, `.claude/skills/`); default to `.agents/skills/`. Lowercase kebab-case, directory name equal to frontmatter `name`.
 
 ## The skill layer
 
@@ -9,7 +9,7 @@ The goal is a robust skill layer: enough skills that any code task in the repo i
 1. **`architecture`** (always; exactly this name): the single base skill. Target-state placement and dependency guide: the architectural model as an ASCII diagram, project vocabulary, full folder structure, dependency direction, cross-module rules with the concrete module DAG, ownership/placement tables, and a checklist that delegates to every narrower skill. It must pin down code topology explicitly: the **module template** (the exact internal tree every module converges to, stating which folders are mandatory and which appear only when the role exists), a **one-home rule per file kind** (where types, enums, DTOs, helpers each live — exactly one answer per kind, as the interview decided), and a **representation table** mapping each building-block role to its one construct (e.g. DTO = type, enum = const object with merged type, adapter = class) so the same concept is never expressed two ways.
 2. **`*-styleguide`** (one per architectural layer that has real rules): `coding-styleguide` always (language expression and naming — a tie-breaker, not a refactor license); then one per layer the diagnosis found, named in the project's vocabulary — e.g. `jsx-styleguide` (view), `service-styleguide` (application/state layer plus its ports, adapters, DI, mocks), `domain-styleguide` (entities, invariants, mutation and identity rules; only when a real domain layer exists).
 3. **`*-architecture`** (one per recurring surface pattern): forms, tables, charts, API routes, jobs — a cooperating-layers pattern that repeats across features. Generate one only with real mass: roughly three or more existing instances and the expectation of more. A one-instance surface gets a paragraph in `architecture` instead.
-4. **Workflow skills** (as the repo warrants, offer them): a porting/migration skill when a legacy sibling codebase is the source of truth for behavior; a design-handoff skill when designs drive UI work; a `code-review` skill that checks diffs against the rest of the set.
+4. **Workflow skills** (as the repo warrants, offer them): a porting/migration skill when a legacy sibling codebase is the source of truth for behavior; a design-handoff skill when designs drive UI work. Do not generate a repo-local `code-review` skill unless the repo needs a genuinely distinct review workflow — global `code-review` already auto-discovers repo rule skills.
 
 Skills own disjoint territory and say so. Each body states what it owns and where the rest lives ("Architecture vocabulary and file placement come from `architecture`; service mechanics from `service-styleguide`. This skill owns code expression and naming."). Never duplicate a rule into two skills — link to the owner.
 
@@ -37,7 +37,7 @@ Imperative voice throughout. Anatomy, in order (drop sections a skill genuinely 
 
 ## Sizing and independence
 
-- 150–450 lines per SKILL.md. Beyond that, split detail into the skill's own `references/` or `rules/` files linked directly from the body.
+- Keep each `SKILL.md` concise (under ~400 lines); split longer tables, catalogs, or detail into the skill's own `references/` or `rules/` files linked directly from the body.
 - Vendored third-party skills (a library's official skill) may keep their own naming and structure; integrate them via the composition lines of your generated skills instead of rewriting them.
 - Skills must not depend on conversation context, machine-specific paths, or this diagnosis session — a fresh agent with only the repo and the skill set must succeed.
 
